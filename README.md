@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 JobPath — Career Guidance & Job Readiness Platform
 
 Overview
@@ -63,3 +64,7 @@ Job-posting data may be synthetic sample data. Market statistics should not be i
 Project Goal
 
 To help students make informed software-career choices and organize their skill development, project work, and interview preparation in one place.
+=======
+# job-market-intelligence
+Job Market Intelligence and Skill Gap Analyzer
+>>>>>>> f06309415abe12a71ee7812ba4af2b8b1708b1f9
