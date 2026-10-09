@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobPath | My Progress</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background: #f5f7fb;
+            color: #1f2937;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .header, .card {
+            background: white;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+        }
+
+        h1 {
+            color: #4f46e5;
+        }
+
+        select, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+        }
+
+        button, .back {
+            display: inline-block;
+            padding: 11px 17px;
+            border: none;
+            border-radius: 8px;
+            background: #4f46e5;
+            color: white;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .task {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .task:last-child {
+            border-bottom: none;
+        }
+
+        .completed {
+            color: #15803d;
+            text-decoration: line-through;
+        }
+
+        .progress-track {
+            height: 12px;
+            background: #e5e7eb;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #16a34a;
+            transition: width 0.2s;
+        }
+
+        .muted {
+            color: #6b7280;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <a href="/" class="back">← Home</a>
+
+    <div class="header">
+        <h1>📈 My Career Progress</h1>
+        <p class="muted">
+            Track your learning tasks and keep moving toward your target career.
+        </p>
+
+        <form method="GET" action="/progress">
+            <label for="role_id">Choose your target career</label>
+            <select name="role_id" id="role_id" required>
+                <option value="">Select a career</option>
+                {% for role in roles %}
+                    <option value="{{ role.role_id }}"
+                        {% if selected_role_id == role.role_id %}selected{% endif %}>
+                        {{ role.role_name }}
+                    </option>
+                {% endfor %}
+            </select>
+            <button type="submit">View My Progress</button>
+        </form>
+    </div>
+
+    {% if selected_role_id %}
+    <div class="card">
+        <h2>{{ selected_role_name }}</h2>
+
+        <h3>{{ completed_count }} of {{ total_count }} tasks completed</h3>
+
+        <div class="progress-track">
+            <div class="progress-fill" style="width: {{ progress_percentage }}%;"></div>
+        </div>
+
+        <p>{{ progress_percentage }}% complete</p>
+
+        <form method="POST" action="/progress">
+            <input type="hidden" name="role_id" value="{{ selected_role_id }}">
+
+            {% for task in tasks %}
+            <label class="task">
+                <input
+                    type="checkbox"
+                    name="completed_tasks"
+                    value="{{ task.progress_id }}"
+                    {% if task.is_completed %}checked{% endif %}
+                    onchange="this.form.submit()"
+                >
+                <span class="{% if task.is_completed %}completed{% endif %}">
+                    {{ task.task_name }}
+                </span>
+            </label>
+            {% endfor %}
+        </form>
+
+        <form method="POST" action="/progress/add">
+            <input type="hidden" name="role_id" value="{{ selected_role_id }}">
+            <label for="task_name">Add a personal task</label>
+            <input
+                type="text"
+                id="task_name"
+                name="task_name"
+                placeholder="Example: Finish my SQL project"
+                maxlength="200"
+                required
+            >
+            <button type="submit">+ Add Task</button>
+        </form>
+    </div>
+    {% endif %}
+
+</div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+import pandas as pd
+df=pd.read_csv("data/processed/jobs_with_skills.csv")
+df["extracted_skills"]=df["extracted_skills"].apply(eval)
+print("Job Roles:")
+print(df["job_title"].value_counts())

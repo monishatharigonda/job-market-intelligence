@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Explore Careers | JobPath</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <h1>🚀 JobPath</h1>
+
+        <nav>
+            <a href="/">Home</a>
+            <a href="/careers">Explore Careers</a>
+            <a href="/skill-gap">Skill Gap</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <h2>Explore Your Career</h2>
+
+        <p>
+            Discover software and IT careers, required skills,
+            learning roadmaps, projects and interview preparation.
+        </p>
+    </section>
+
+    <section class="career-section">
+
+        <h2>🎯 Choose a Career Category</h2>
+
+        <div class="category-grid">
+
+            {% for category in categories %}
+
+            <div class="category-card">
+
+                <h3>{{ category.category_name }}</h3>
+
+                <p>
+                    {{ category.description }}
+                </p>
+
+                <a href="/careers/{{ category.category_id }}">
+                    Explore Roles →
+                </a>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+    </section>
+
+</body>
+</html>

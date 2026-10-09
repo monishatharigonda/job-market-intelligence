@@ -1,0 +1,80 @@
+/* JobPath final UI polish */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    line-height: 1.6;
+}
+
+a {
+    transition: 0.2s ease;
+}
+
+button,
+.button {
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+button:hover,
+.button:hover {
+    transform: translateY(-2px);
+}
+
+.link-card,
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.link-card:hover,
+.card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+input,
+select,
+textarea {
+    max-width: 100%;
+    font: inherit;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 12px;
+    text-align: left;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.progress-bar {
+    overflow: hidden;
+    border-radius: 999px;
+}
+
+img,
+canvas {
+    max-width: 100%;
+}
+
+@media (max-width: 600px) {
+    .container,
+    .main-content {
+        width: 100%;
+        padding: 16px;
+    }
+
+    table {
+        display: block;
+        overflow-x: auto;
+    }
+}
+body{
+    background-color:#e8f0ff !important;
+}

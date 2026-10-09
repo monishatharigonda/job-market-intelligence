@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Skill Gap Analyzer | JobPath</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            color: #1f2937;
+        }
+
+        header {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            padding: 20px 8%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin-left: 25px;
+            font-weight: bold;
+        }
+
+        .hero {
+            text-align: center;
+            background: white;
+            padding: 50px 20px;
+        }
+
+        .hero h2 {
+            color: #4f46e5;
+            font-size: 36px;
+        }
+
+        .hero p {
+            color: #64748b;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .form-box {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        label {
+            display: block;
+            margin-top: 20px;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        select,
+        textarea {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        button {
+            margin-top: 25px;
+            padding: 13px 25px;
+            border: none;
+            border-radius: 8px;
+            background: #4f46e5;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #3730a3;
+        }
+
+        .results {
+            margin-top: 35px;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .metric {
+            background: white;
+            padding: 25px;
+            border-radius: 14px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+        }
+
+        .metric h3 {
+            margin-bottom: 10px;
+        }
+
+        .metric .number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #4f46e5;
+        }
+
+        .skill-box {
+            background: white;
+            margin-top: 25px;
+            padding: 25px;
+            border-radius: 14px;
+        }
+
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tag {
+            padding: 8px 14px;
+            border-radius: 20px;
+            background: #e0e7ff;
+            color: #3730a3;
+            font-weight: bold;
+        }
+
+        .missing {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .matching {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+<header>
+
+    <h1>🚀 JobPath</h1>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="/careers">Explore Careers</a>
+        <a href="/skill-gap">Skill Gap</a>
+    </nav>
+
+</header>
+
+
+<section class="hero">
+
+    <h2>🎯 Skill Gap Analyzer</h2>
+
+    <p>
+        Find out which skills you already have and
+        what you need to learn for your target career.
+    </p>
+
+</section>
+
+
+<div class="container">
+
+    <div class="form-box">
+
+        <form method="POST">
+
+            <label>
+                Select Your Target Career
+            </label>
+
+            <select name="role_id" required>
+
+                <option value="">
+                    -- Select a career --
+                </option>
+
+                {% for role in roles %}
+
+                <option value="{{ role.role_id }}"
+                {% if selected_role_id = role.role_id %} selected {% endif %}>
+                    {{ role.role_name }}
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+
+            <label>
+                Enter Your Current Skills
+            </label>
+
+            <textarea
+                name="skills"
+                placeholder="Example: Python, SQL, Excel, Power BI"
+                required></textarea>
+
+
+            <button type="submit">
+                Analyze My Skill Gap 🚀
+            </button>
+
+        </form>
+
+    </div>
+
+
+    {% if result %}
+
+    <div class="results">
+
+        <h2>
+            🎯 {{ result.role }}
+        </h2>
+
+
+        <div class="metrics">
+
+            <div class="metric">
+
+                <h3>Skill Match</h3>
+
+                <div class="number">
+                    {{ result.match }}%
+                </div>
+
+            </div>
+
+
+            <div class="metric">
+
+                <h3>Skill Gap</h3>
+
+                <div class="number">
+                    {{ result.gap }}%
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="skill-box">
+
+            <h2>✅ Skills You Have</h2>
+
+            <div class="tags">
+
+                {% for skill in result.matching %}
+
+                <span class="tag matching">
+                    {{ skill }}
+                </span>
+
+                {% endfor %}
+
+                {% if not result.matching %}
+                    <p>No matching skills found.</p>
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <div class="skill-box">
+
+            <h2>❌ Skills You Need to Learn</h2>
+
+            <div class="tags">
+
+                {% for skill in result.missing %}
+
+                <span class="tag missing">
+                    {{ skill }}
+                </span>
+
+                {% endfor %}
+
+                {% if not result.missing %}
+                    <p>🎉 You have all required skills!</p>
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+
+</html>
+<div class="skill-box">
+
+    <h2>🗺️ Your Learning Roadmap</h2>
+
+    {% if result.roadmap %}
+
+        {% for step in result.roadmap %}
+
+        <div style="
+            padding: 18px;
+            margin: 12px 0;
+            background: #f8fafc;
+            border-radius: 12px;
+            border-left: 5px solid #4f46e5;
+        ">
+
+            <strong>
+                Step {{ step.step_number }}:
+                {{ step.step_title }}
+            </strong>
+
+            <p>
+                {{ step.description }}
+            </p>
+
+            <strong>
+                ⏱ {{ step.estimated_time }}
+            </strong>
+
+        </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <p>
+            A detailed roadmap for this role will be added soon.
+        </p>
+
+    {% endif %}
+
+</div>
+<div class="skill-box">
+
+    <h2>📚 Learn Your Missing Skills</h2>
+
+    {% if result.resources %}
+
+        {% for resource in result.resources %}
+
+        <div style="
+            padding: 18px;
+            margin: 12px 0;
+            background: #f8fafc;
+            border-radius: 12px;
+            border-left: 5px solid #10b981;
+        ">
+
+            <h3>
+                {{ resource.skill_name }}
+            </h3>
+
+            <p>
+                <strong>{{ resource.resource_type }}</strong>
+                — {{ resource.resource_title }}
+            </p>
+
+            <p>
+                {{ resource.description }}
+            </p>
+
+            <a href="{{ resource.url }}"
+               target="_blank"
+               style="
+               display: inline-block;
+               padding: 10px 16px;
+               background: #10b981;
+               color: white;
+               text-decoration: none;
+               border-radius: 8px;
+               ">
+                🎓 Start Learning →
+            </a>
+
+        </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <p>
+            Learning resources for this career will be added soon.
+        </p>
+
+    {% endif %}
+
+</div>
+<div class="skill-box">
+
+    <h2>🎯 Career Readiness</h2>
+
+    <div style="
+        text-align: center;
+        padding: 25px;
+        margin: 15px 0;
+        background: #f8fafc;
+        border-radius: 15px;
+    ">
+
+        <div style="
+            font-size: 52px;
+            font-weight: bold;
+        ">
+            {{ result.readiness }}%
+        </div>
+
+        <h3>
+            {{ result.readiness_status }}
+        </h3>
+
+        <p>
+            Your overall readiness for
+            <strong>{{ result.role }}</strong>
+        </p>
+
+    </div>
+
+    <div style="margin-top: 20px;">
+
+        <p>
+            <strong>Skills</strong>
+            — {{ result.skill_score }}%
+        </p>
+
+        <div style="
+            background:#e5e7eb;
+            border-radius:10px;
+            height:12px;
+        ">
+            <div style="
+                width:{{ result.skill_score }}%;
+                height:12px;
+                border-radius:10px;
+                background:#4f46e5;
+            "></div>
+        </div>
+
+        <p>
+            <strong>Projects</strong>
+            — {{ result.project_score }}%
+        </p>
+
+        <div style="
+            background:#e5e7eb;
+            border-radius:10px;
+            height:12px;
+        ">
+            <div style="
+                width:{{ result.project_score }}%;
+                height:12px;
+                border-radius:10px;
+                background:#4f46e5;
+            "></div>
+        </div>
+
+        <p>
+            <strong>Interview Preparation</strong>
+            — {{ result.interview_score }}%
+        </p>
+
+        <div style="
+            background:#e5e7eb;
+            border-radius:10px;
+            height:12px;
+        ">
+            <div style="
+                width:{{ result.interview_score }}%;
+                height:12px;
+                border-radius:10px;
+                background:#4f46e5;
+            "></div>
+        </div>
+
+        <p>
+            <strong>Learning Resources</strong>
+            — {{ result.learning_score }}%
+        </p>
+
+        <div style="
+            background:#e5e7eb;
+            border-radius:10px;
+            height:12px;
+        ">
+            <div
+                id="learning-progress"
+                data-score="{{ result.learning_score }}"
+                style="
+                    height:12px;
+                    border-radius:10px;
+                    background:#4f46e5;
+                "
+            ></div>
+        </div>
+
+        <script>
+            const learningProgress = document.getElementById("learning-progress");
+            const learningScore = Number(learningProgress.dataset.score);
+            learningProgress.style.width = `${Math.max(0, Math.min(100, learningScore))}%`;
+        </script>
+
+    </div>
+
+</div>

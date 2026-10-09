@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>{{ role.role_name }} | JobPath</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            color: #1f2937;
+        }
+
+        header {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            padding: 20px 8%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin-left: 25px;
+            font-weight: bold;
+        }
+
+        .hero {
+            background: white;
+            text-align: center;
+            padding: 55px 20px;
+        }
+
+        .hero h2 {
+            font-size: 40px;
+            color: #4f46e5;
+            margin-bottom: 10px;
+        }
+
+        .category {
+            color: #7c3aed;
+            font-weight: bold;
+        }
+
+        .hero p {
+            max-width: 800px;
+            margin: 15px auto;
+            line-height: 1.7;
+            color: #64748b;
+        }
+
+        .difficulty {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            background: #ede9fe;
+            color: #6d28d9;
+            font-weight: bold;
+        }
+
+        .section {
+            padding: 40px 8%;
+        }
+
+        .section h2 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .skill-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .skill {
+            padding: 10px 18px;
+            border-radius: 20px;
+            background: #e0e7ff;
+            color: #3730a3;
+            font-weight: bold;
+        }
+
+        .roadmap {
+            max-width: 800px;
+            margin: auto;
+        }
+
+        .roadmap-item {
+            background: white;
+            margin-bottom: 18px;
+            padding: 22px;
+            border-radius: 14px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+        }
+
+        .step {
+            color: #4f46e5;
+            font-weight: bold;
+        }
+
+        .time {
+            color: #7c3aed;
+            font-weight: bold;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(260px, 1fr));
+            gap: 22px;
+        }
+
+        .card {
+            background: white;
+            padding: 24px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+        }
+
+        .card h3 {
+            color: #4f46e5;
+        }
+
+        .card p {
+            color: #64748b;
+            line-height: 1.6;
+        }
+
+        .technology {
+            font-size: 14px;
+            color: #7c3aed;
+            font-weight: bold;
+        }
+
+        .back {
+            display: inline-block;
+            margin: 25px 8%;
+            color: #4f46e5;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .skill-gap-btn {
+            display: block;
+            width: fit-content;
+            margin: 20px auto 40px;
+            padding: 14px 25px;
+            background: #4f46e5;
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+
+        .skill-gap-btn:hover {
+            background: #3730a3;
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+<header>
+
+    <h1>🚀 JobPath</h1>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="/careers">Explore Careers</a>
+    </nav>
+
+</header>
+
+
+<a class="back" href="/careers">
+    ← Explore More Careers
+</a>
+
+
+<section class="hero">
+
+    <div class="category">
+        {{ role.category_name }}
+    </div>
+
+    <h2>{{ role.role_name }}</h2>
+
+    <p>
+        {{ role.description }}
+    </p>
+
+    <div class="difficulty">
+        {{ role.difficulty }}
+    </div>
+
+</section>
+
+<section class="section">
+
+    <h2>📊 Job Market Insights</h2>
+
+    <div class="card-grid">
+
+        <div class="card">
+            <h3>📌 Job Postings</h3>
+            <p>
+                {{ market.job_count }}
+            </p>
+            {% if not market.job_count %}
+            <p>No matching postings in the current sample data.</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3>💰 Average Salary</h3>
+            <p>
+                {% if market.average_salary is not none %}
+                    ₹{{ market.average_salary }}
+                {% else %}
+                    Not enough data available
+                    {% endif %}
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>💵 Minimum Salary</h3>
+            <p>
+                {% if market.minimum_salary is not none %}  
+                ₹{{ market.minimum_salary }}
+                {% else %}
+                    Not enough data available
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>💎 Maximum Salary</h3>
+            <p>
+                {% if market.maximum_salary is not none %}
+                    ₹{{ market.maximum_salary }}
+                {% else %}
+                    Not enough data available
+                {% endif %}
+                
+            </p>
+        </div>
+
+    </div>
+
+</section>
+<!-- SKILLS -->
+
+<section class="section">
+
+    <h2>🧠 Required Skills</h2>
+
+    <div class="skill-container">
+
+        {% for skill in skills %}
+
+        <div class="skill">
+            {{ skill.skill_name }}
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+<!-- ROADMAP -->
+
+<section class="section">
+
+    <h2>🗺️ Career Roadmap</h2>
+
+    <div class="roadmap">
+
+        {% for step in roadmap %}
+
+        <div class="roadmap-item">
+
+            <div class="step">
+                Step {{ step.step_number }}
+            </div>
+
+            <h3>
+                {{ step.step_title }}
+            </h3>
+
+            <p>
+                {{ step.description }}
+            </p>
+
+            <div class="time">
+                ⏱ {{ step.estimated_time }}
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+<!-- PROJECTS -->
+
+<section class="section">
+
+    <h2>💼 Recommended Projects</h2>
+
+    <div class="card-grid">
+
+        {% for project in projects %}
+
+        <div class="card">
+
+            <h3>
+                {{ project.project_name }}
+            </h3>
+
+            <p>
+                {{ project.description }}
+            </p>
+
+            <p>
+                <strong>Difficulty:</strong>
+                {{ project.difficulty }}
+            </p>
+
+            <div class="technology">
+                🛠 {{ project.technologies }}
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+<!-- INTERVIEW -->
+
+<section class="section">
+
+    <h2>🎤 Interview Preparation</h2>
+
+    <div class="card-grid">
+
+        {% for topic in interview_topics %}
+
+        <div class="card">
+
+            <h3>
+                {{ topic.topic }}
+            </h3>
+
+            <p>
+                {{ topic.description }}
+            </p>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+<a class="skill-gap-btn"
+   href="/">
+    🔍 Check Your Skill Gap
+</a>
+
+
+</body>
+
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Job Market Intelligence</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        select,
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 13px;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .metric {
+            padding: 20px;
+            border-radius: 10px;
+            background: #f1f3f5;
+            text-align: center;
+        }
+
+        .metric h2 {
+            margin: 5px 0;
+        }
+
+        ul {
+            line-height: 1.8;
+        }
+
+        .missing {
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Job Market Intelligence & Skill Gap Analyzer</h1>
+
+    <p class="subtitle">
+        Analyze job requirements and identify your skill gaps.
+    </p>
+
+    <div class="card">
+
+        <form method="POST">
+
+            <label>Select Target Job Role</label>
+
+            <select name="target_role" required>
+
+                {% for role in roles %}
+                    <option value="{{ role }}">
+                        {{ role }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <label>Enter Your Current Skills</label>
+
+            <input
+                type="text"
+                name="skills"
+                placeholder="Example: Python, SQL, Excel, Power BI"
+                required
+            >
+
+            <button type="submit">
+                Analyze Skill Gap
+            </button>
+
+        </form>
+
+    </div>
+
+
+    {% if result %}
+
+    <div class="card">
+
+        <h2>Analysis Result</h2>
+
+        <p>
+            <strong>Target Role:</strong>
+            {{ result.role }}
+        </p>
+
+        <div class="result-grid">
+
+            <div class="metric">
+                <p>Skill Match</p>
+                <h2>{{ result.match }}%</h2>
+            </div>
+
+            <div class="metric">
+                <p>Skill Gap</p>
+                <h2>{{ result.gap }}%</h2>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="card">
+
+        <h2>Required Skills</h2>
+
+        <ul>
+            {% for skill in result.required %}
+                <li>{{ skill }}</li>
+            {% endfor %}
+        </ul>
+
+    </div>
+
+
+    <div class="card">
+
+        <h2>Missing Skills</h2>
+
+        {% if result.missing %}
+
+            <ul>
+                {% for skill in result.missing %}
+                    <li class="missing">{{ skill }}</li>
+                {% endfor %}
+            </ul>
+
+        {% else %}
+
+            <p>🎉 You have all the required skills!</p>
+
+        {% endif %}
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>

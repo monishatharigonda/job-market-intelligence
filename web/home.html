@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <title>JobPath - Career Dashboard</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f5f7fb;
+            color: #1f2937;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            padding: 35px 8%;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 36px;
+        }
+
+        .header p {
+            margin-top: 10px;
+            opacity: 0.9;
+        }
+
+        .container {
+            width: 84%;
+            margin: 30px auto;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 18px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.07);
+        }
+
+        .card h2 {
+            margin-top: 0;
+        }
+
+        .big-score {
+            font-size: 48px;
+            font-weight: bold;
+            color: #4f46e5;
+        }
+
+        .button {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 11px 18px;
+            background: #4f46e5;
+            color: white;
+            text-decoration: none;
+            border-radius: 9px;
+        }
+
+        .button:hover {
+            opacity: 0.9;
+        }
+
+        .links {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 25px;
+        }
+
+        .link-card {
+            background: white;
+            padding: 22px;
+            border-radius: 15px;
+            text-decoration: none;
+            color: #1f2937;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+        }
+
+        .link-card:hover {
+            transform: translateY(-3px);
+        }
+
+        @media(max-width: 700px) {
+
+            .grid,
+            .links {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                width: 92%;
+            }
+
+        }
+      
+    </style>
+
+</head>
+
+<body>
+
+<div class="header">
+
+    <h1>🚀 JobPath</h1>
+
+    <p>
+        Your personal career guidance and job readiness platform
+    </p>
+
+</div>
+
+
+<div class="container">
+
+
+    <div class="grid">
+
+
+        <div class="card">
+
+            <h2>🎯 My Career</h2>
+
+            <p>
+                Choose a career and build your personalized roadmap.
+            </p>
+
+            <a href="/careers" class="button">
+                Explore Careers →
+            </a>
+<form action="/skill-gap" method="GET" style="margin-top: 20px;">
+
+    <label for="target_role">
+        Choose your target career
+    </label>
+
+    <select
+        id="target_role"
+        name="role_id"
+        required
+        style="
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        "
+    >
+
+        <option value="">Select a career</option>
+
+        {% for role in roles %}
+            <option value="{{ role.role_id }}">
+                {{ role.role_name }}
+            </option>
+        {% endfor %}
+
+    </select>
+
+    <button
+        type="submit"
+        class="button"
+        style="border: none; cursor: pointer;"
+    >
+        Build My Career Plan →
+    </button>
+
+</form>
+        </div>
+
+
+        <div class="card">
+
+            <h2>📈 Career Readiness</h2>
+
+            <div class="big-score">
+                <a href="/progress" class="link-card">
+    <h3>📈 My Progress</h3>
+    <p>Track completed tasks for your target career.</p>
+</a>
+                —
+            </div>
+
+            <p>
+                Analyze your skills to calculate your readiness.
+            </p>
+
+            <a href="/skill-gap" class="button">
+                Check My Readiness →
+            </a>
+
+        </div>
+
+
+    </div>
+
+
+    <div class="links">
+
+
+        <a href="/careers" class="link-card">
+
+            <h3>💼 Career Explorer</h3>
+
+            <p>
+                Explore software and IT career paths.
+            </p>
+
+        </a>
+
+
+        <a href="/skill-gap" class="link-card">
+
+            <h3>🔍 Skill Gap</h3>
+
+            <p>
+                Find the skills you are missing.
+            </p>
+
+        </a>
+
+
+        <a href="/market" class="link-card">
+
+            <h3>📊 Job Market</h3>
+
+            <p>
+                Explore demand, salaries and locations.
+            </p>
+
+        </a>
+
+
+        <a href="/skill-gap" class="link-card">
+
+            <h3>🗺️ Learning Roadmap</h3>
+
+            <p>
+                Follow your career learning path.
+            </p>
+
+        </a>
+
+
+        <a href="/skill-gap" class="link-card">
+
+            <h3>📚 Learn Skills</h3>
+
+            <p>
+                Find resources for missing skills.
+            </p>
+
+        </a>
+
+
+        <a href="/careers" class="link-card">
+
+            <h3>💡 Projects & Interviews</h3>
+
+            <p>
+                Prepare projects and interview topics.
+            </p>
+
+        </a>
+
+
+    </div>
+
+
+</div>
+
+</body>
+</html><h2></h2>
