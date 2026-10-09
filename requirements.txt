@@ -2,3 +2,5 @@ Flask
 Pandas
 numpy
 mysql-connector-python
+gunicorn
+python-dotenv
