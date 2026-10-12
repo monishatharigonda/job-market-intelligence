@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import pandas as pd
-from flask import Flask, redirect, render_template, request, url_for
+from flask import Flask, jsonify, redirect, render_template, request, url_for
 
 from database.db_connection import get_connection
 
@@ -167,6 +167,119 @@ def _default_role_guidance(role, skill_names):
         },
     ]
     return roadmap, projects, interview_topics
+
+
+def _get_job_table_columns():
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
+    cursor.execute("SHOW COLUMNS FROM jobs")
+    rows = cursor.fetchall()
+    cursor.close()
+    connection.close()
+    return {row["Field"] for row in rows}
+
+
+@app.route("/jobs", methods=["GET"])
+def jobs_list():
+    columns = _get_job_table_columns()
+    select_fields = ["job_id", "job_title", "location", "salary"]
+    if "company" in columns:
+        select_fields.insert(2, "company")
+    if "description" in columns:
+        select_fields.append("description")
+
+    query = f"SELECT {', '.join(select_fields)} FROM jobs ORDER BY job_id DESC"
+
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
+    cursor.execute(query)
+    jobs = cursor.fetchall()
+    cursor.close()
+    connection.close()
+
+    if request.args.get("format") == "json":
+        return jsonify({"jobs": jobs})
+
+    return jsonify({"jobs": jobs})
+
+
+@app.route("/jobs/<int:job_id>", methods=["GET"])
+def job_detail(job_id):
+    columns = _get_job_table_columns()
+    select_fields = ["job_id", "job_title", "location", "salary"]
+    if "company" in columns:
+        select_fields.insert(2, "company")
+    if "description" in columns:
+        select_fields.append("description")
+
+    query = f"SELECT {', '.join(select_fields)} FROM jobs WHERE job_id = %s"
+
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
+    cursor.execute(query, (job_id,))
+    job = cursor.fetchone()
+    cursor.close()
+    connection.close()
+
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
+
+    return jsonify({"job": job})
+
+
+@app.route("/jobs/add", methods=["GET", "POST"])
+def job_add():
+    if request.method == "GET":
+        return jsonify({
+            "message": "Use POST to add a job posting.",
+            "required_fields": ["job_title", "location", "salary"],
+            "optional_fields": ["company", "description"]
+        })
+
+    data = request.form or request.get_json(silent=True) or {}
+    job_title = (data.get("job_title") or "").strip()
+    location = (data.get("location") or "").strip()
+    salary = data.get("salary")
+    company = (data.get("company") or "").strip()
+    description = (data.get("description") or "").strip()
+
+    if not job_title or not location:
+        return jsonify({"error": "job_title and location are required"}), 400
+
+    columns = _get_job_table_columns()
+    insert_columns = ["job_title", "location"]
+    values = [job_title, location]
+    params = []
+
+    if "salary" in columns:
+        insert_columns.append("salary")
+        values.append(salary if salary not in (None, "") else None)
+    if "company" in columns:
+        insert_columns.append("company")
+        values.append(company or None)
+    if "description" in columns:
+        insert_columns.append("description")
+        values.append(description or None)
+
+    placeholders = ", ".join(["%s"] * len(values))
+    sql = f"INSERT INTO jobs ({', '.join(insert_columns)}) VALUES ({placeholders})"
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(sql, tuple(values))
+        connection.commit()
+        new_id = cursor.lastrowid
+    finally:
+        cursor.close()
+        connection.close()
+
+    return jsonify({
+        "message": "Job posting created successfully",
+        "job_id": new_id,
+        "job_title": job_title,
+        "location": location
+    }), 201
 
 
 @app.route("/skill-gap", methods=["GET", "POST"])
