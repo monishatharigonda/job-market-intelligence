@@ -1,23 +1,21 @@
-
-from database.db_connection import get_connection
+import os
 from pathlib import Path
 
-from flask import Flask, render_template, request,redirect,url_for
 import pandas as pd
+from flask import Flask, redirect, render_template, request, url_for
 
 from database.db_connection import get_connection
 
 PROJECT_DIR = Path(__file__).resolve().parent
-app = Flask(
-    __name__,
-    template_folder="web")
+app = Flask(__name__, template_folder="web")
 
-
-# Load role-wise skill data
-df = pd.read_csv(PROJECT_DIR / "data" / "processed" / "role_skill_demand.csv")
-
-# Available job roles
-roles = sorted(df["job_title"].unique())
+# Load role-wise skill data safely so the app can start in deployment
+try:
+    df = pd.read_csv(PROJECT_DIR / "data" / "processed" / "role_skill_demand.csv")
+    roles = sorted(df["job_title"].unique())
+except FileNotFoundError:
+    df = pd.DataFrame(columns=["job_title", "skill"])
+    roles = []
 
 ROLE_SKILL_FALLBACKS = {
     "Software Development": (
@@ -74,9 +72,7 @@ ROLE_SKILL_FALLBACKS = {
 
 
 def _suggested_skills(category_name, available_skills):
-    available_by_name = {
-        skill.casefold(): skill for skill in available_skills
-    }
+    available_by_name = {skill.casefold(): skill for skill in available_skills}
     return [
         available_by_name[name.casefold()]
         for name in ROLE_SKILL_FALLBACKS.get(category_name, ())
@@ -174,68 +170,147 @@ def _default_role_guidance(role, skill_names):
 
 
 @app.route("/skill-gap", methods=["GET", "POST"])
-def home():
+def skill_gap():
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT role_id, role_name
+        FROM career_roles
+        ORDER BY role_name
+    """)
+    roles = cursor.fetchall()
 
     result = None
     selected_role_id = request.args.get("role_id", type=int)
 
     if request.method == "POST":
+        role_id = request.form.get("role_id", type=int)
+        selected_role_id = role_id
+        student_input = request.form.get("skills", "")
 
-        target_role = request.form["target_role"]
+        if role_id is None:
+            cursor.close()
+            connection.close()
+            return render_template("skill_gap.html", roles=roles, result=None, selected_role_id=None)
 
-        student_input = request.form["skills"]
+        cursor.execute("""
+            SELECT role_id, role_name
+            FROM career_roles
+            WHERE role_id = %s
+        """, (role_id,))
+        selected_role = cursor.fetchone()
 
-        # Clean student skills
-        student_skills = set(
+        cursor.execute("""
+            SELECT s.skill_name
+            FROM career_role_skills crs
+            JOIN skills s
+                ON crs.skill_id = s.skill_id
+            WHERE crs.role_id = %s
+            ORDER BY s.skill_name
+        """, (role_id,))
+        required_rows = cursor.fetchall()
+        required_skills = [row["skill_name"] for row in required_rows]
+
+        student_skills = {
             skill.strip().lower()
             for skill in student_input.split(",")
             if skill.strip()
-        )
-
-        # Required skills for selected role
-        required_skills = df[
-            df["job_title"] == target_role
-        ]["skill"].unique()
-
-        # Find missing skills
-        missing_skills = [
-            skill
-            for skill in required_skills
-            if skill.lower() not in student_skills
-        ]
-
-        # Calculate percentages
-        total_required = len(required_skills)
-        total_missing = len(missing_skills)
-
-        if total_required > 0:
-            gap_percentage = (
-                total_missing / total_required
-            ) * 100
-        else:
-            gap_percentage = 0
-
-        match_percentage = 100 - gap_percentage
-
-        result = {
-            "role": target_role,
-            "required": list(required_skills),
-            "missing": missing_skills,
-            "gap": round(gap_percentage, 2),
-            "match": round(match_percentage, 2)
         }
 
+        matching_skills = [
+            skill for skill in required_skills if skill.lower() in student_skills
+        ]
+        missing_skills = [
+            skill for skill in required_skills if skill.lower() not in student_skills
+        ]
+
+        total_required = len(required_skills)
+        match_percentage = (len(matching_skills) / total_required * 100) if total_required else 0
+        gap_percentage = 100 - match_percentage
+
+        cursor.execute("""
+            SELECT step_number, step_title, description, estimated_time
+            FROM career_roadmaps
+            WHERE role_id = %s
+            ORDER BY step_number
+        """, (role_id,))
+        roadmap = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT skill_name, resource_type, resource_title, url, description
+            FROM learning_resources
+            WHERE role_id = %s
+            ORDER BY skill_name
+        """, (role_id,))
+        resources = cursor.fetchall()
+
+        skill_score = match_percentage
+
+        cursor.execute("""
+            SELECT COUNT(*) AS project_count
+            FROM career_projects
+            WHERE role_id = %s
+        """, (role_id,))
+        project_count = cursor.fetchone()["project_count"]
+        project_score = min(project_count * 25, 100)
+
+        cursor.execute("""
+            SELECT COUNT(*) AS interview_count
+            FROM interview_topics
+            WHERE role_id = %s
+        """, (role_id,))
+        interview_count = cursor.fetchone()["interview_count"]
+        interview_score = min(interview_count * 15, 100)
+
+        learning_score = min(len(resources) * 15, 100)
+        readiness_score = round(
+            (skill_score * 0.50)
+            + (project_score * 0.20)
+            + (interview_score * 0.20)
+            + (learning_score * 0.10)
+        )
+
+        if readiness_score >= 80:
+            readiness_status = "🟢 Job Ready"
+        elif readiness_score >= 60:
+            readiness_status = "🟡 Almost Ready"
+        elif readiness_score >= 40:
+            readiness_status = "🟠 Developing"
+        else:
+            readiness_status = "🔴 Beginner"
+
+        result = {
+            "role": selected_role["role_name"],
+            "required": required_skills,
+            "matching": matching_skills,
+            "missing": missing_skills,
+            "match": round(match_percentage, 2),
+            "gap": round(gap_percentage, 2),
+            "roadmap": roadmap,
+            "resources": resources,
+            "readiness": readiness_score,
+            "readiness_status": readiness_status,
+            "skill_score": round(skill_score),
+            "project_score": round(project_score),
+            "interview_score": round(interview_score),
+            "learning_score": round(learning_score),
+        }
+
+    cursor.close()
+    connection.close()
+
     return render_template(
-        "index.html",
+        "skill_gap.html",
         roles=roles,
-        result=result
+        result=result,
+        selected_role_id=selected_role_id,
     )
+
 
 @app.route("/careers")
 def careers():
-
     connection = get_connection()
-
     cursor = connection.cursor(dictionary=True)
 
     cursor.execute("""
@@ -248,17 +323,13 @@ def careers():
     """)
 
     categories = cursor.fetchall()
-
     cursor.close()
     connection.close()
+    return render_template("careers.html", categories=categories)
 
-    return render_template(
-        "careers.html",
-        categories=categories
-    )
+
 @app.route("/careers/<int:category_id>")
 def category_roles(category_id):
-
     connection = get_connection()
     cursor = connection.cursor(dictionary=True)
 
@@ -278,7 +349,6 @@ def category_roles(category_id):
     """, (category_id,))
 
     roles = cursor.fetchall()
-
     cursor.close()
     connection.close()
 
@@ -289,15 +359,15 @@ def category_roles(category_id):
         "roles.html",
         category_name=roles[0]["category_name"],
         category_description=roles[0]["category_description"],
-        roles=roles
+        roles=roles,
     )
+
+
 @app.route("/role/<int:role_id>")
 def role_details(role_id):
-
     connection = get_connection()
     cursor = connection.cursor(dictionary=True)
 
-    # Role information
     cursor.execute("""
         SELECT
             r.role_id,
@@ -318,7 +388,6 @@ def role_details(role_id):
         connection.close()
         return "Career role not found."
 
-    # Required skills
     cursor.execute("""
         SELECT
             s.skill_name,
@@ -329,22 +398,16 @@ def role_details(role_id):
         WHERE crs.role_id = %s
         ORDER BY s.skill_name
     """, (role_id,))
-
     skills = cursor.fetchall()
 
     if not skills:
         cursor.execute("SELECT skill_name FROM skills ORDER BY skill_name")
-        available_skills = [
-            row["skill_name"] for row in cursor.fetchall()
-        ]
+        available_skills = [row["skill_name"] for row in cursor.fetchall()]
         skills = [
             {"skill_name": skill, "importance": "Suggested"}
-            for skill in _suggested_skills(
-                role["category_name"], available_skills
-            )
+            for skill in _suggested_skills(role["category_name"], available_skills)
         ]
 
-    # Roadmap
     cursor.execute("""
         SELECT
             step_number,
@@ -355,10 +418,8 @@ def role_details(role_id):
         WHERE role_id = %s
         ORDER BY step_number
     """, (role_id,))
-
     roadmap = cursor.fetchall()
 
-    # Projects
     cursor.execute("""
         SELECT
             project_name,
@@ -369,10 +430,8 @@ def role_details(role_id):
         WHERE role_id = %s
         ORDER BY project_id
     """, (role_id,))
-
     projects = cursor.fetchall()
 
-    # Interview preparation
     cursor.execute("""
         SELECT
             topic,
@@ -381,56 +440,50 @@ def role_details(role_id):
         WHERE role_id = %s
         ORDER BY interview_id
     """, (role_id,))
-
     interview_topics = cursor.fetchall()
 
     if not roadmap or not projects or not interview_topics:
-        default_roadmap, default_projects, default_interview_topics = (
-            _default_role_guidance(
-                role, [skill["skill_name"] for skill in skills]
-            )
+        default_roadmap, default_projects, default_interview_topics = _default_role_guidance(
+            role, [skill["skill_name"] for skill in skills]
         )
         roadmap = roadmap or default_roadmap
         projects = projects or default_projects
         interview_topics = interview_topics or default_interview_topics
 
-    # Market information
-   role_name = role["role_name"].strip()
+    role_name = role["role_name"].strip()
+    role_keywords = {
+        "software architect": ["Software Architect", "Solutions Architect", "Technical Architect"],
+        "software engineer": ["Software Engineer", "Software Developer", "Application Developer"],
+        "software developer": ["Software Developer", "Software Engineer", "Application Developer"],
+        "python developer": ["Python Developer", "Python Engineer"],
+        "java developer": ["Java Developer", "Java Engineer"],
+        "data analyst": ["Data Analyst", "Business Data Analyst"],
+        "data scientist": ["Data Scientist", "Data Science"],
+        "machine learning engineer": ["Machine Learning Engineer", "ML Engineer", "Machine Learning"],
+        "web developer": ["Web Developer", "Frontend Developer", "Backend Developer", "Full Stack Developer"],
+        "c++ developer": ["C++ Developer", "C++ Engineer"],
+    }
+    job_titles = list(dict.fromkeys(role_keywords.get(role_name.casefold(), [role_name])))
+    if not job_titles:
+        job_titles = [role_name]
 
-
-role_keywords = {
-    "software architect": ["Software Architect", "Solutions Architect", "Technical Architect"],
-    "software engineer": ["Software Engineer", "Software Developer", "Application Developer"],
-    "software developer": ["Software Developer", "Software Engineer", "Application Developer"],
-    "python developer": ["Python Developer", "Python Engineer"],
-    "java developer": ["Java Developer", "Java Engineer"],
-    "data analyst": ["Data Analyst", "Business Data Analyst"],
-    "data scientist": ["Data Scientist", "Data Science"],
-    "machine learning engineer": ["Machine Learning Engineer", "ML Engineer", "Machine Learning"],
-    "web developer": ["Web Developer", "Frontend Developer", "Backend Developer", "Full Stack Developer"],
-    "c++ developer": ["C++ Developer", "C++ Engineer"],
-}
-
-job_titles = role_keywords.get(role_name.casefold(), [role_name])
-    
-    job_title_placeholders = ", ".join("%s" for _ in job_titles)
-    cursor.execute("""
+    job_title_placeholders = ", ".join(["%s"] * len(job_titles))
+    cursor.execute(
+        """
         SELECT
             COUNT(*) AS job_count,
             ROUND(AVG(salary), 0) AS average_salary,
             MIN(salary) AS minimum_salary,
             MAX(salary) AS maximum_salary
         FROM jobs
-        WHERE job_title IN (
-            """ + job_title_placeholders + """
-        )
-    """, tuple(job_titles))
-
+        WHERE job_title IN (""" + job_title_placeholders + """)
+        """,
+        tuple(job_titles),
+    )
     market = cursor.fetchone()
 
     cursor.close()
     connection.close()
-
     return render_template(
         "role_details.html",
         role=role,
@@ -438,184 +491,15 @@ job_titles = role_keywords.get(role_name.casefold(), [role_name])
         roadmap=roadmap,
         projects=projects,
         interview_topics=interview_topics,
-        market=market
+        market=market,
     )
-@app.route("/skill-gap", methods=["GET", "POST"])
-def skill_gap():
-
-    connection = get_connection()
-    cursor = connection.cursor(dictionary=True)
-
-    # Get all career roles
-    cursor.execute("""
-        SELECT role_id, role_name
-        FROM career_roles
-        ORDER BY role_name
-    """)
-
-    roles = cursor.fetchall()
-
-    result = None
-    selected_role_id = request.args.get("role_id", type=int)
-
-    if request.method == "POST":
-
-        role_id = request.form["role_id"]
-        selected_role_id = int(role_id)
-        student_input = request.form["skills"]
-
-        # Get selected role
-        cursor.execute("""
-            SELECT role_id, role_name
-            FROM career_roles
-            WHERE role_id = %s
-        """, (role_id,))
-
-        selected_role = cursor.fetchone()
-
-        # Get required skills
-        cursor.execute("""
-            SELECT s.skill_name
-            FROM career_role_skills crs
-            JOIN skills s
-                ON crs.skill_id = s.skill_id
-            WHERE crs.role_id = %s
-            ORDER BY s.skill_name
-        """, (role_id,))
-
-        required_rows = cursor.fetchall()
-
-        required_skills = [
-            row["skill_name"]
-            for row in required_rows
-        ]
-
-        student_skills = set(
-            skill.strip().lower()
-            for skill in student_input.split(",")
-            if skill.strip()
-        )
-
-        matching_skills = [
-            skill
-            for skill in required_skills
-            if skill.lower() in student_skills
-        ]
-
-        missing_skills = [
-            skill
-            for skill in required_skills
-            if skill.lower() not in student_skills
-        ]
-
-        total_required = len(required_skills)
-
-        if total_required > 0:
-            match_percentage = (
-                len(matching_skills) /
-                total_required
-            ) * 100
-        else:
-            match_percentage = 0
-
-        gap_percentage = 100 - match_percentage
-
-        cursor.execute("""
-            SELECT step_number, step_title, description, estimated_time
-            FROM career_roadmaps
-            WHERE role_id = %s
-            ORDER BY step_number
-        """, (role_id,))
-        roadmap = cursor.fetchall()
-        cursor.execute("""
-        select skill_name,resource_type,resource_title,url,description from learning_resources where role_id=%s order by skill_name""",(role_id,))
-        resources=cursor.fetchall()
-        # Calculate Career Readiness Score
-
-        skill_score = match_percentage
-
-        # Project availability score
-        cursor.execute("""
-            SELECT COUNT(*) AS project_count
-            FROM career_projects
-            WHERE role_id = %s
-        """, (role_id,))
-
-        project_data = cursor.fetchone()
-        project_count = project_data["project_count"]
-
-        project_score = min(project_count * 25, 100)
-
-        # Interview preparation score
-        cursor.execute("""
-            SELECT COUNT(*) AS interview_count
-            FROM interview_topics
-            WHERE role_id = %s
-        """, (role_id,))
-
-        interview_data = cursor.fetchone()
-        interview_count = interview_data["interview_count"]
-
-        interview_score = min(interview_count * 15, 100)
-
-        # Learning resource score
-        resource_count = len(resources)
-        learning_score = min(resource_count * 15, 100)
-
-        # Overall readiness
-        readiness_score = round(
-            (skill_score * 0.50) +
-            (project_score * 0.20) +
-            (interview_score * 0.20) +
-            (learning_score * 0.10)
-        )
-
-        if readiness_score >= 80:
-            readiness_status = "🟢 Job Ready"
-        elif readiness_score >= 60:
-            readiness_status = "🟡 Almost Ready"
-        elif readiness_score >= 40:
-            readiness_status = "🟠 Developing"
-        else:
-            readiness_status = "🔴 Beginner"
 
 
-        result = {
-            "role": selected_role["role_name"],
-            "required": required_skills,
-            "matching": matching_skills,
-            "missing": missing_skills,
-            "match": round(match_percentage, 2),
-            "gap": round(gap_percentage, 2),
-            "roadmap": roadmap,
-            "resources": resources,
-
-            "readiness": readiness_score,
-            "readiness_status": readiness_status,
-            "skill_score": round(skill_score),
-            "project_score": round(project_score),
-            "interview_score": round(interview_score),
-            "learning_score": round(learning_score)
-        }
-        
-
-    cursor.close()
-    connection.close()
-
-    return render_template(
-        "skill_gap.html",
-        roles=roles,
-        result=result,
-        selected_role_id=selected_role_id
-    )
-    
 @app.route("/market")
 def market_dashboard():
-
     connection = get_connection()
     cursor = connection.cursor(dictionary=True)
 
-    # Total jobs and salary
     cursor.execute("""
         SELECT
             COUNT(*) AS total_jobs,
@@ -624,10 +508,8 @@ def market_dashboard():
             MAX(salary) AS maximum_salary
         FROM jobs
     """)
-
     summary = cursor.fetchone()
 
-    # Jobs by role
     cursor.execute("""
         SELECT
             job_title,
@@ -636,10 +518,8 @@ def market_dashboard():
         GROUP BY job_title
         ORDER BY job_count DESC
     """)
-
     jobs_by_role = cursor.fetchall()
 
-    # Jobs by location
     cursor.execute("""
         SELECT
             location,
@@ -648,10 +528,8 @@ def market_dashboard():
         GROUP BY location
         ORDER BY job_count DESC
     """)
-
     jobs_by_location = cursor.fetchall()
 
-    # Salary by role
     cursor.execute("""
         SELECT
             job_title,
@@ -660,10 +538,8 @@ def market_dashboard():
         GROUP BY job_title
         ORDER BY average_salary DESC
     """)
-
     salary_by_role = cursor.fetchall()
 
-    # Most demanded skills
     cursor.execute("""
         SELECT
             s.skill_name,
@@ -675,7 +551,6 @@ def market_dashboard():
         ORDER BY demand_count DESC
         LIMIT 10
     """)
-
     skill_demand = cursor.fetchall()
 
     cursor.close()
@@ -687,24 +562,32 @@ def market_dashboard():
         jobs_by_role=jobs_by_role,
         jobs_by_location=jobs_by_location,
         salary_by_role=salary_by_role,
-        skill_demand=skill_demand
+        skill_demand=skill_demand,
     )
+
+
 @app.route("/home")
 def personal_home():
     connection = get_connection()
     cursor = connection.cursor(dictionary=True)
     cursor.execute("""
-        select role_id,role_name from career_roles order by role_name""")
-    roles=cursor.fetchall()
+        SELECT role_id, role_name
+        FROM career_roles
+        ORDER BY role_name
+    """)
+    roles = cursor.fetchall()
     cursor.close()
     connection.close()
     return render_template("home.html", roles=roles)
+
+
 @app.route("/")
 def index():
     return redirect("/home")
+
+
 @app.route("/progress", methods=["GET", "POST"])
 def progress_tracker():
-
     connection = get_connection()
     cursor = connection.cursor(dictionary=True)
 
@@ -715,7 +598,7 @@ def progress_tracker():
         if role_id:
             cursor.execute(
                 "SELECT progress_id FROM personal_progress WHERE role_id = %s",
-                (role_id,)
+                (role_id,),
             )
             existing_tasks = cursor.fetchall()
 
@@ -724,22 +607,17 @@ def progress_tracker():
                     "UPDATE personal_progress SET is_completed = %s "
                     "WHERE progress_id = %s AND role_id = %s",
                     (
-                        task["progress_id"] in [
-                            int(x) for x in completed_ids
-                        ],
+                        task["progress_id"] in [int(x) for x in completed_ids],
                         task["progress_id"],
-                        role_id
-                    )
+                        role_id,
+                    ),
                 )
 
             connection.commit()
 
         cursor.close()
         connection.close()
-
-        return redirect(
-            url_for("progress_tracker", role_id=role_id)
-        )
+        return redirect(url_for("progress_tracker", role_id=role_id))
 
     selected_role_id = request.args.get("role_id", type=int)
 
@@ -767,7 +645,6 @@ def progress_tracker():
         if selected_role:
             selected_role_name = selected_role["role_name"]
 
-            # Add default tasks only when this career has no tasks yet
             cursor.execute("""
                 SELECT COUNT(*) AS task_count
                 FROM personal_progress
@@ -781,15 +658,18 @@ def progress_tracker():
                     "Complete a portfolio project",
                     "Practice interview questions",
                     "Prepare my resume",
-                    "Apply for relevant jobs or internships"
+                    "Apply for relevant jobs or internships",
                 ]
 
                 for task_name in default_tasks:
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT IGNORE INTO personal_progress
                             (role_id, task_name, is_completed)
                         VALUES (%s, %s, FALSE)
-                    """, (selected_role_id, task_name))
+                        """,
+                        (selected_role_id, task_name),
+                    )
 
                 connection.commit()
 
@@ -802,14 +682,10 @@ def progress_tracker():
             tasks = cursor.fetchall()
 
             total_count = len(tasks)
-            completed_count = sum(
-                1 for task in tasks if task["is_completed"]
-            )
+            completed_count = sum(1 for task in tasks if task["is_completed"])
 
             if total_count:
-                progress_percentage = round(
-                    completed_count / total_count * 100
-                )
+                progress_percentage = round((completed_count / total_count) * 100)
 
     cursor.close()
     connection.close()
@@ -822,13 +698,12 @@ def progress_tracker():
         selected_role_name=selected_role_name,
         completed_count=completed_count,
         total_count=total_count,
-        progress_percentage=progress_percentage
+        progress_percentage=progress_percentage,
     )
 
 
 @app.route("/progress/add", methods=["POST"])
 def add_progress_task():
-
     role_id = request.form.get("role_id", type=int)
     task_name = request.form.get("task_name", "").strip()
 
@@ -838,16 +713,21 @@ def add_progress_task():
     connection = get_connection()
     cursor = connection.cursor()
 
-    cursor.execute("""
+    cursor.execute(
+        """
         INSERT IGNORE INTO personal_progress
             (role_id, task_name, is_completed)
         VALUES (%s, %s, FALSE)
-    """, (role_id, task_name))
+        """,
+        (role_id, task_name),
+    )
 
     connection.commit()
     cursor.close()
     connection.close()
 
     return redirect(url_for("progress_tracker", role_id=role_id))
+
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", 5000)), debug=False)
