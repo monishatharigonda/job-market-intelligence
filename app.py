@@ -412,7 +412,7 @@ role_keywords = {
 }
 
 job_titles = role_keywords.get(role_name.casefold(), [role_name])
-    ]
+    
     job_title_placeholders = ", ".join("%s" for _ in job_titles)
     cursor.execute("""
         SELECT
