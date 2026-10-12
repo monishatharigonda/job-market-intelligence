@@ -395,13 +395,24 @@ def role_details(role_id):
         interview_topics = interview_topics or default_interview_topics
 
     # Market information
-    job_titles = [
-        role["role_name"],
-        *(
-            ("ML Engineer",)
-            if role["role_name"].casefold() == "machine learning engineer"
-            else ()
-        ),
+   role_name = role["role_name"].strip()
+
+job_titles = [role_name]
+
+role_keywords = {
+    "software architect": ["Software Architect", "Solutions Architect", "Technical Architect"],
+    "software engineer": ["Software Engineer", "Software Developer", "Application Developer"],
+    "software developer": ["Software Developer", "Software Engineer", "Application Developer"],
+    "python developer": ["Python Developer", "Python Engineer"],
+    "java developer": ["Java Developer", "Java Engineer"],
+    "data analyst": ["Data Analyst", "Business Data Analyst"],
+    "data scientist": ["Data Scientist", "Data Science"],
+    "machine learning engineer": ["Machine Learning Engineer", "ML Engineer", "Machine Learning"],
+    "web developer": ["Web Developer", "Frontend Developer", "Backend Developer", "Full Stack Developer"],
+    "c++ developer": ["C++ Developer", "C++ Engineer"],
+}
+
+job_titles = role_keywords.get(role_name.casefold(), [role_name])
     ]
     job_title_placeholders = ", ".join("%s" for _ in job_titles)
     cursor.execute("""
