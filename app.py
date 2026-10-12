@@ -200,7 +200,7 @@ def jobs_list():
     if request.args.get("format") == "json":
         return jsonify({"jobs": jobs})
 
-    return jsonify({"jobs": jobs})
+    return render_template("jobs.html", jobs=jobs)
 
 
 @app.route("/jobs/<int:job_id>", methods=["GET"])
@@ -224,7 +224,10 @@ def job_detail(job_id):
     if not job:
         return jsonify({"error": "Job not found"}), 404
 
-    return jsonify({"job": job})
+    if request.args.get("format") == "json":
+        return jsonify({"job": job})
+
+    return render_template("job_detail.html", job=job)
 
 
 @app.route("/jobs/add", methods=["GET", "POST"])
@@ -249,7 +252,6 @@ def job_add():
     columns = _get_job_table_columns()
     insert_columns = ["job_title", "location"]
     values = [job_title, location]
-    params = []
 
     if "salary" in columns:
         insert_columns.append("salary")
