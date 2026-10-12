@@ -397,7 +397,6 @@ def role_details(role_id):
     # Market information
    role_name = role["role_name"].strip()
 
-job_titles = [role_name]
 
 role_keywords = {
     "software architect": ["Software Architect", "Solutions Architect", "Technical Architect"],
