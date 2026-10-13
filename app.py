@@ -421,7 +421,7 @@ def role_details(role_id):
     connection.close()
 
     return render_template(
-        "role_detagitils.html",
+        "role_details.html",
         role=role,
         skills=skills,
         roadmap=roadmap,
