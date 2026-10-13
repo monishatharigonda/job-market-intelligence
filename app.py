@@ -1,4 +1,3 @@
-
 from db_connection import get_connection
 from pathlib import Path
 
