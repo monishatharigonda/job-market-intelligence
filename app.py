@@ -1,11 +1,11 @@
 
-from db.connection import get_connection
+from db_connection import get_connection
 from pathlib import Path
 
 from flask import Flask, render_template, request,redirect,url_for
 import pandas as pd
 
-from db.connection import get_connection
+from db_connection import get_connection
 
 PROJECT_DIR = Path(__file__).resolve().parent
 app = Flask(
