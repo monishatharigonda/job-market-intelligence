@@ -394,44 +394,43 @@ def role_details(role_id):
         interview_topics = interview_topics or default_interview_topics
 
     # Market information
-    role_name = role["role_name"].strip()
+   role_name = role["role_name"].strip()
 
-    role_title_aliases = {
-        "machine learning engineer": ["ML Engineer", "AI Engineer"],
-        "data scientist": ["Data Scientist"],
-        "software engineer": ["Backend Developer"],
-        "software architect": ["Backend Developer"],
-        "java developer": ["Backend Developer"],
-        "web developer": ["Backend Developer"],
-        "python developer": ["Python Developer"],
-        "data analyst": ["Data Analyst", "Business Analyst"],
-        "business analyst": ["Business Analyst"],
-        "backend developer": ["Backend Developer"],
-        "ai engineer": ["AI Engineer", "ML Engineer"],
-    }
+role_title_aliases = {
+    "machine learning engineer": ["ML Engineer"],
+    "ml engineer": ["Machine Learning Engineer"],
+    "ai engineer": ["AI Engineer"],
+    "data scientist": ["Data Scientist"],
+    "data analyst": ["Data Analyst"],
+    "business analyst": ["Business Analyst"],
+    "backend developer": ["Backend Developer"],
+    "python developer": ["Python Developer"],
+}
 
-    job_titles = list(dict.fromkeys([
-        role_name,
-        *role_title_aliases.get(role_name.casefold(), [])
-    ]))
-    job_title_placeholders=",".join("%s" for _ in job_titles)
-    cursor.execute(
-        f"""
-        SELECT
-            COUNT(*) AS job_count,
-            ROUND(AVG(NULLIF(salary, 0)), 0) AS average_salary,
-            MIN(NULLIF(salary, 0)) AS minimum_salary,
-            MAX(NULLIF(salary, 0)) AS maximum_salary
-        FROM jobs
-        WHERE job_title IN ({job_title_placeholders})
-        
-        AND company <> %s """,
-    tuple(job_titles))+("JobPath Demo Data",)
-    
+job_titles = list(dict.fromkeys([
+    role_name,
+    *role_title_aliases.get(role_name.casefold(), [])
+]))
 
-    market = cursor.fetchone()
+job_title_placeholders = ", ".join(
+    ["%s"] * len(job_titles)
+)
 
+sql = f"""
+    SELECT
+        COUNT(*) AS job_count,
+        ROUND(AVG(NULLIF(salary, 0)), 0) AS average_salary,
+        MIN(NULLIF(salary, 0)) AS minimum_salary,
+        MAX(NULLIF(salary, 0)) AS maximum_salary
+    FROM jobs
+    WHERE job_title IN ({job_title_placeholders})
+      AND company <> %s
+"""
 
+params = tuple(job_titles) + ("JobPath Demo Data",)
+
+cursor.execute(sql, params)
+market = cursor.fetchone()
 
     cursor.close()
     connection.close()
