@@ -394,15 +394,26 @@ def role_details(role_id):
         interview_topics = interview_topics or default_interview_topics
 
     # Market information
-    job_titles = [
-        role["role_name"],
-        *(
-            ("ML Engineer",)
-            if role["role_name"].casefold() == "machine learning engineer"
-            else ()
-        ),
-    ]
-    job_title_placeholders = ", ".join("%s" for _ in job_titles)
+    role_name = role["role_name"].strip()
+
+    role_title_aliases = {
+        "machine learning engineer": ["ML Engineer", "AI Engineer"],
+        "data scientist": ["Data Scientist"],
+        "software engineer": ["Backend Developer"],
+        "software architect": ["Backend Developer"],
+        "java developer": ["Backend Developer"],
+        "web developer": ["Backend Developer"],
+        "python developer": ["Python Developer"],
+        "data analyst": ["Data Analyst", "Business Analyst"],
+        "business analyst": ["Business Analyst"],
+        "backend developer": ["Backend Developer"],
+        "ai engineer": ["AI Engineer", "ML Engineer"],
+    }
+
+    job_titles = list(dict.fromkeys([
+        role_name,
+        role_title_aliases.get(role_name.casefold(), [])
+    ]))
     cursor.execute("""
         SELECT
             COUNT(*) AS job_count,
