@@ -412,7 +412,7 @@ def role_details(role_id):
 
     job_titles = list(dict.fromkeys([
         role_name,
-        role_title_aliases.get(role_name.casefold(), [])
+        *role_title_aliases.get(role_name.casefold(), [])
     ]))
     cursor.execute("""
         SELECT
