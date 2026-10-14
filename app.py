@@ -4,7 +4,7 @@ from pathlib import Path
 from flask import Flask, render_template, request, redirect, url_for
 import pandas as pd
 
-from db_connection_safe import get_connection
+from database.db_connection import get_connection
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
