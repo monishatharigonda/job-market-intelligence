@@ -414,7 +414,7 @@ def role_details(role_id):
         role_name,
         *role_title_aliases.get(role_name.casefold(), [])
     ]))
-    job_title_placeholders=",".join("%s" for_in job_titles)
+    job_title_placeholders=",".join("%s" for _ in job_titles)
     cursor.execute(
         f"""
         SELECT
