@@ -1,23 +1,21 @@
 import os
 from pathlib import Path
 
-from flask import Flask, render_template, request, redirect, url_for
 import pandas as pd
+from flask import Flask, redirect, render_template, request, url_for
 
 from database.db_connection import get_connection
 
-
 PROJECT_DIR = Path(__file__).resolve().parent
-app = Flask(
-    __name__,
-    template_folder="web")
-
+app = Flask(__name__, template_folder="web")
 
 # Load role-wise skill data
-df = pd.read_csv(PROJECT_DIR / "data" / "processed" / "role_skill_demand.csv")
-
-# Available job roles
-roles = sorted(df["job_title"].unique())
+try:
+    df = pd.read_csv(PROJECT_DIR / "data" / "processed" / "role_skill_demand.csv")
+    roles = sorted(df["job_title"].unique())
+except FileNotFoundError:
+    df = pd.DataFrame(columns=["job_title", "skill"])
+    roles = []
 
 ROLE_SKILL_FALLBACKS = {
     "Software Development": (
@@ -835,4 +833,4 @@ def add_progress_task():
 
 if __name__ == "__main__":
     # Local development only. On Render, gunicorn runs the app (e.g. `gunicorn app:app`).
-    app.run(debug=True, host="0.0.0.0")
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
