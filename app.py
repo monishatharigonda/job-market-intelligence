@@ -546,21 +546,22 @@ def skill_gap():
 def market_dashboard():
     connection = get_connection()
     if connection is None:
-        return "Database connection failed.", 551
+        return "Database connection failed.", 500
 
     cursor = connection.cursor(dictionary=True)
     try:
-        cursor.execute(
-            """
-            SELECT
-                COUNT(*) AS total_jobs,
-                ROUND(AVG(salary), 0) AS average_salary,
-                MIN(salary) AS minimum_salary,
-                MAX(salary) AS maximum_salary
-            FROM jobs
-            """
-        )
-        summary = cursor.fetchone()
+       cursor.execute(
+    """
+    SELECT
+        COUNT(*) AS total_jobs,
+        COUNT(NULLIF(salary, 0)) AS jobs_with_salary,
+        ROUND(AVG(NULLIF(salary, 0)), 0) AS average_salary,
+        MIN(NULLIF(salary, 0)) AS minimum_salary,
+        MAX(NULLIF(salary, 0)) AS maximum_salary
+    FROM jobs
+    """
+)
+summary = cursor.fetchone()
 
         cursor.execute(
             """
