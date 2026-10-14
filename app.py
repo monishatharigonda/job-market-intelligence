@@ -546,7 +546,7 @@ def skill_gap():
 def market_dashboard():
     connection = get_connection()
     if connection is None:
-        return "Database connection failed.", 500
+        return "Database connection failed.", 551
 
     cursor = connection.cursor(dictionary=True)
     try:
