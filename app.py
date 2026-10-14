@@ -1,20 +1,23 @@
+import os
 from pathlib import Path
 
+from flask import Flask, render_template, request, redirect, url_for
 import pandas as pd
-from flask import Flask, redirect, render_template, request, url_for
 
-from database.db_connection import get_connection
+from db_connection_safe import get_connection
+
 
 PROJECT_DIR = Path(__file__).resolve().parent
-app = Flask(__name__, template_folder="web")
+app = Flask(
+    __name__,
+    template_folder="web")
+
 
 # Load role-wise skill data
-try:
-    df = pd.read_csv(PROJECT_DIR / "data" / "processed" / "role_skill_demand.csv")
-    roles = sorted(df["job_title"].unique())
-except FileNotFoundError:
-    df = pd.DataFrame(columns=["job_title", "skill"])
-    roles = []
+df = pd.read_csv(PROJECT_DIR / "data" / "processed" / "role_skill_demand.csv")
+
+# Available job roles
+roles = sorted(df["job_title"].unique())
 
 ROLE_SKILL_FALLBACKS = {
     "Software Development": (
@@ -400,9 +403,12 @@ def skill_gap():
         selected_role_id = request.args.get("role_id", type=int)
 
         if request.method == "POST":
-            role_id = request.form["role_id"]
-            selected_role_id = int(role_id)
-            student_input = request.form["skills"]
+            # FIX: safe parsing instead of request.form["role_id"] (avoids 400/ValueError)
+            role_id = request.form.get("role_id", type=int)
+            if not role_id:
+                return redirect(url_for("skill_gap"))
+            selected_role_id = role_id
+            student_input = request.form.get("skills", "")
 
             cursor.execute(
                 """
@@ -413,6 +419,10 @@ def skill_gap():
                 (role_id,),
             )
             selected_role = cursor.fetchone()
+
+            # FIX: avoid TypeError when the role does not exist
+            if not selected_role:
+                return "Selected role not found.", 404
 
             cursor.execute(
                 """
@@ -537,6 +547,9 @@ def skill_gap():
             result=result,
             selected_role_id=selected_role_id,
         )
+    except Exception:
+        app.logger.exception("Error in skill gap analyzer")
+        return "Unable to run the skill gap analysis. Check the Render logs.", 500
     finally:
         cursor.close()
         connection.close()
@@ -655,7 +668,9 @@ def progress_tracker():
     try:
         if request.method == "POST":
             role_id = request.form.get("role_id", type=int)
-            completed_ids = request.form.getlist("completed_tasks")
+            completed_ids = {
+                int(x) for x in request.form.getlist("completed_tasks") if x.isdigit()
+            }
 
             if role_id:
                 cursor.execute(
@@ -669,7 +684,7 @@ def progress_tracker():
                         "UPDATE personal_progress SET is_completed = %s "
                         "WHERE progress_id = %s AND role_id = %s",
                         (
-                            task["progress_id"] in [int(x) for x in completed_ids],
+                            task["progress_id"] in completed_ids,
                             task["progress_id"],
                             role_id,
                         ),
@@ -768,6 +783,14 @@ def progress_tracker():
             total_count=total_count,
             progress_percentage=progress_percentage,
         )
+    except Exception:
+        # Logs the real cause (missing table/column, template error, etc.) to Render logs
+        app.logger.exception("Error in progress tracker")
+        try:
+            connection.rollback()
+        except Exception:
+            pass
+        return "Unable to load your career plan. Check the Render logs.", 500
     finally:
         cursor.close()
         connection.close()
@@ -796,6 +819,13 @@ def add_progress_task():
             (role_id, task_name),
         )
         connection.commit()
+    except Exception:
+        app.logger.exception("Error adding progress task")
+        try:
+            connection.rollback()
+        except Exception:
+            pass
+        return "Unable to add the task. Check the Render logs.", 500
     finally:
         cursor.close()
         connection.close()
@@ -804,4 +834,5 @@ def add_progress_task():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Local development only. On Render, gunicorn runs the app (e.g. `gunicorn app:app`).
+    app.run(debug=True, host="0.0.0.0")
