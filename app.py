@@ -405,14 +405,15 @@ def role_details(role_id):
     job_title_placeholders = ", ".join("%s" for _ in job_titles)
     cursor.execute("""
         SELECT
-            COUNT(*) AS job_count,
-            ROUND(AVG(salary), 0) AS average_salary,
-            MIN(salary) AS minimum_salary,
-            MAX(salary) AS maximum_salary
+            COUNT(NULLIF(salary, 0)) AS job_count,
+            ROUND(AVG(NULLIF(salary, 0)), 0) AS average_salary,
+            MIN(NULLIF(salary, 0)) AS minimum_salary,
+            MAX(NULLIF(salary, 0)) AS maximum_salary
         FROM jobs
         WHERE job_title IN (
             """ + job_title_placeholders + """
         )
+        AND company <> 'JobPath Demo Data'
     """, tuple(job_titles))
 
     market = cursor.fetchone()
