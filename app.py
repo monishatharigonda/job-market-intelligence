@@ -435,8 +435,7 @@ market = cursor.fetchone()
 
 cursor.close()
 connection.close()
-
-    return render_template(
+return render_template(
         "role_details.html",
         role=role,
         skills=skills,
