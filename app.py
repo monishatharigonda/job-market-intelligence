@@ -433,8 +433,8 @@ params = tuple(job_titles) + ("JobPath Demo Data",)
 cursor.execute(sql, params)
 market = cursor.fetchone()
 
-    cursor.close()
-    connection.close()
+cursor.close()
+connection.close()
 
     return render_template(
         "role_details.html",
