@@ -394,7 +394,8 @@ def role_details(role_id):
         interview_topics = interview_topics or default_interview_topics
 
     # Market information
-   role_name = role["role_name"].strip()
+  
+role_name = role["role_name"].strip()
 
 role_title_aliases = {
     "machine learning engineer": ["ML Engineer"],
