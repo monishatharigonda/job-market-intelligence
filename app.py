@@ -394,7 +394,7 @@ def role_details(role_id):
         interview_topics = interview_topics or default_interview_topics
 
     # Market information
-  @app.route("/role/<int:role_id>")
+@app.route("/role/<int:role_id>")
 def role_details(role_id):
     connection = get_connection()
 
