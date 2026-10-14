@@ -394,57 +394,112 @@ def role_details(role_id):
         interview_topics = interview_topics or default_interview_topics
 
     # Market information
-  
-role_name = role["role_name"].strip()
+  @app.route("/role/<int:role_id>")
+def role_details(role_id):
+    connection = get_connection()
 
-role_title_aliases = {
-    "machine learning engineer": ["ML Engineer"],
-    "ml engineer": ["Machine Learning Engineer"],
-    "ai engineer": ["AI Engineer"],
-    "data scientist": ["Data Scientist"],
-    "data analyst": ["Data Analyst"],
-    "business analyst": ["Business Analyst"],
-    "backend developer": ["Backend Developer"],
-    "python developer": ["Python Developer"],
-}
+    if connection is None:
+        return "Database connection failed.", 500
 
-job_titles = list(dict.fromkeys([
-    role_name,
-    *role_title_aliases.get(role_name.casefold(), [])
-]))
+    cursor = None
 
-job_title_placeholders = ", ".join(
-    ["%s"] * len(job_titles)
-)
+    try:
+        cursor = connection.cursor(dictionary=True)
 
-sql = f"""
-    SELECT
-        COUNT(*) AS job_count,
-        ROUND(AVG(NULLIF(salary, 0)), 0) AS average_salary,
-        MIN(NULLIF(salary, 0)) AS minimum_salary,
-        MAX(NULLIF(salary, 0)) AS maximum_salary
-    FROM jobs
-    WHERE job_title IN ({job_title_placeholders})
-      AND company <> %s
-"""
+        # 1. Get career role
+        cursor.execute(
+            """
+            SELECT *
+            FROM career_roles
+            WHERE role_id = %s
+            """,
+            (role_id,)
+        )
+        role = cursor.fetchone()
 
-params = tuple(job_titles) + ("JobPath Demo Data",)
+        if not role:
+            return "Career role not found.", 404
 
-cursor.execute(sql, params)
-market = cursor.fetchone()
+        role_name = role["role_name"].strip()
 
-cursor.close()
-connection.close()
+        # 2. Get skills for this role
+        cursor.execute(
+            """
+            SELECT s.*
+            FROM skills s
+            JOIN career_role_skills crs
+                ON crs.skill_id = s.skill_id
+            WHERE crs.role_id = %s
+            """,
+            (role_id,)
+        )
+        skills = cursor.fetchall()
 
-return render_template(
-        "role_details.html",
-        role=role,
-        skills=skills,
-        roadmap=roadmap,
-        projects=projects,
-        interview_topics=interview_topics,
-        market=market
-    )
+        # 3. Roadmap, projects and interview topics
+        # Defaults prevent template errors if these are not yet available.
+        roadmap = []
+        projects = []
+        interview_topics = []
+
+        # 4. Match known job-title variations
+        role_title_aliases = {
+            "machine learning engineer": ["ML Engineer"],
+            "ml engineer": ["Machine Learning Engineer"],
+            "ai engineer": ["AI Engineer"],
+            "data scientist": ["Data Scientist"],
+            "data analyst": ["Data Analyst"],
+            "business analyst": ["Business Analyst"],
+            "backend developer": ["Backend Developer"],
+            "python developer": ["Python Developer"],
+        }
+
+        job_titles = list(dict.fromkeys([
+            role_name,
+            *role_title_aliases.get(role_name.casefold(), [])
+        ]))
+
+        # 5. Get market statistics, excluding demo data
+        placeholders = ", ".join(["%s"] * len(job_titles))
+
+        sql = f"""
+            SELECT
+                COUNT(*) AS job_count,
+                ROUND(AVG(NULLIF(salary, 0)), 0)
+                    AS average_salary,
+                MIN(NULLIF(salary, 0))
+                    AS minimum_salary,
+                MAX(NULLIF(salary, 0))
+                    AS maximum_salary
+            FROM jobs
+            WHERE job_title IN ({placeholders})
+              AND company <> %s
+        """
+
+        params = tuple(job_titles) + ("JobPath Demo Data",)
+
+        cursor.execute(sql, params)
+        market = cursor.fetchone()
+
+        # 6. Display the role details page
+        return render_template(
+            "role_details.html",
+            role=role,
+            skills=skills,
+            roadmap=roadmap,
+            projects=projects,
+            interview_topics=interview_topics,
+            market=market
+        )
+
+    except Exception:
+        app.logger.exception("Error loading role details")
+        return "Unable to load role details. Check the Render logs.", 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        connection.close()
+
 @app.route("/skill-gap", methods=["GET", "POST"])
 def skill_gap():
 
