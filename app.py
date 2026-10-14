@@ -405,7 +405,7 @@ def role_details(role_id):
     job_title_placeholders = ", ".join("%s" for _ in job_titles)
     cursor.execute("""
         SELECT
-            COUNT(NULLIF(salary, 0)) AS job_count,
+            COUNT(*) AS job_count,
             ROUND(AVG(NULLIF(salary, 0)), 0) AS average_salary,
             MIN(NULLIF(salary, 0)) AS minimum_salary,
             MAX(NULLIF(salary, 0)) AS maximum_salary
@@ -417,6 +417,8 @@ def role_details(role_id):
     """, tuple(job_titles))
 
     market = cursor.fetchone()
+
+
 
     cursor.close()
     connection.close()
