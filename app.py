@@ -427,7 +427,7 @@ def role_details(role_id):
         
         AND company <> %s """,
     tuple(job_titles))+("JobPath Demo Data",)
-    )
+    
 
     market = cursor.fetchone()
 
