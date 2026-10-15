@@ -411,10 +411,9 @@ role_keywords = {
     "web developer": ["Web Developer", "Frontend Developer", "Backend Developer", "Full Stack Developer"],
     "c++ developer": ["C++ Developer", "C++ Engineer"],
 }
-
-    job_titles = role_keywords.get(role_name.casefold(), [role_name])
+job_titles = role_keywords.get(role_name.casefold(), [role_name])
     ]
-    job_title_placeholders = ", ".join("%s" for _ in job_titles)
+job_title_placeholders = ", ".join("%s" for _ in job_titles)
     cursor.execute("""
         SELECT
             COUNT(*) AS job_count,
