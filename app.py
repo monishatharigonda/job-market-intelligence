@@ -1,3 +1,4 @@
+
 from database.db_connection import get_connection
 from pathlib import Path
 
@@ -394,13 +395,24 @@ def role_details(role_id):
         interview_topics = interview_topics or default_interview_topics
 
     # Market information
-    job_titles = [
-        role["role_name"],
-        *(
-            ("ML Engineer",)
-            if role["role_name"].casefold() == "machine learning engineer"
-            else ()
-        ),
+   role_name = role["role_name"].strip()
+
+job_titles = [role_name]
+
+role_keywords = {
+    "software architect": ["Software Architect", "Solutions Architect", "Technical Architect"],
+    "software engineer": ["Software Engineer", "Software Developer", "Application Developer"],
+    "software developer": ["Software Developer", "Software Engineer", "Application Developer"],
+    "python developer": ["Python Developer", "Python Engineer"],
+    "java developer": ["Java Developer", "Java Engineer"],
+    "data analyst": ["Data Analyst", "Business Data Analyst"],
+    "data scientist": ["Data Scientist", "Data Science"],
+    "machine learning engineer": ["Machine Learning Engineer", "ML Engineer", "Machine Learning"],
+    "web developer": ["Web Developer", "Frontend Developer", "Backend Developer", "Full Stack Developer"],
+    "c++ developer": ["C++ Developer", "C++ Engineer"],
+}
+
+ job_titles = role_keywords.get(role_name.casefold(), [role_name])
     ]
     job_title_placeholders = ", ".join("%s" for _ in job_titles)
     cursor.execute("""
@@ -710,7 +722,132 @@ def progress_tracker():
 
             for task in existing_tasks:
                 cursor.execute(
-@@ -840,4 +840,4 @@
+                    "UPDATE personal_progress SET is_completed = %s "
+                    "WHERE progress_id = %s AND role_id = %s",
+                    (
+                        task["progress_id"] in [
+                            int(x) for x in completed_ids
+                        ],
+                        task["progress_id"],
+                        role_id
+                    )
+                )
+
+            connection.commit()
+
+        cursor.close()
+        connection.close()
+
+        return redirect(
+            url_for("progress_tracker", role_id=role_id)
+        )
+
+    selected_role_id = request.args.get("role_id", type=int)
+
+    cursor.execute("""
+        SELECT role_id, role_name
+        FROM career_roles
+        ORDER BY role_name
+    """)
+    roles = cursor.fetchall()
+
+    tasks = []
+    selected_role_name = ""
+    completed_count = 0
+    total_count = 0
+    progress_percentage = 0
+
+    if selected_role_id:
+        cursor.execute("""
+            SELECT role_name
+            FROM career_roles
+            WHERE role_id = %s
+        """, (selected_role_id,))
+        selected_role = cursor.fetchone()
+
+        if selected_role:
+            selected_role_name = selected_role["role_name"]
+
+            # Add default tasks only when this career has no tasks yet
+            cursor.execute("""
+                SELECT COUNT(*) AS task_count
+                FROM personal_progress
+                WHERE role_id = %s
+            """, (selected_role_id,))
+            count = cursor.fetchone()["task_count"]
+
+            if count == 0:
+                default_tasks = [
+                    "Learn the required skills",
+                    "Complete a portfolio project",
+                    "Practice interview questions",
+                    "Prepare my resume",
+                    "Apply for relevant jobs or internships"
+                ]
+
+                for task_name in default_tasks:
+                    cursor.execute("""
+                        INSERT IGNORE INTO personal_progress
+                            (role_id, task_name, is_completed)
+                        VALUES (%s, %s, FALSE)
+                    """, (selected_role_id, task_name))
+
+                connection.commit()
+
+            cursor.execute("""
+                SELECT progress_id, task_name, is_completed
+                FROM personal_progress
+                WHERE role_id = %s
+                ORDER BY progress_id
+            """, (selected_role_id,))
+            tasks = cursor.fetchall()
+
+            total_count = len(tasks)
+            completed_count = sum(
+                1 for task in tasks if task["is_completed"]
+            )
+
+            if total_count:
+                progress_percentage = round(
+                    completed_count / total_count * 100
+                )
+
+    cursor.close()
+    connection.close()
+
+    return render_template(
+        "progress.html",
+        roles=roles,
+        tasks=tasks,
+        selected_role_id=selected_role_id,
+        selected_role_name=selected_role_name,
+        completed_count=completed_count,
+        total_count=total_count,
+        progress_percentage=progress_percentage
+    )
+
+
+@app.route("/progress/add", methods=["POST"])
+def add_progress_task():
+
+    role_id = request.form.get("role_id", type=int)
+    task_name = request.form.get("task_name", "").strip()
+
+    if not role_id or not task_name:
+        return redirect(url_for("progress_tracker", role_id=role_id))
+
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        INSERT IGNORE INTO personal_progress
+            (role_id, task_name, is_completed)
+        VALUES (%s, %s, FALSE)
+    """, (role_id, task_name))
+
+    connection.commit()
+    cursor.close()
+    connection.close()
 
     return redirect(url_for("progress_tracker", role_id=role_id))
 if __name__ == "__main__":
